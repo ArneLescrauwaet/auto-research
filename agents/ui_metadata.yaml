@@ -1,0 +1,3 @@
+interface:
+  display_name: "Autoresearch"
+  short_description: "Orchestrate bounded research campaigns"
