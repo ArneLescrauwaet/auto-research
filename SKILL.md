@@ -4,9 +4,18 @@ description: "orchestrate reproducible experimental research: plan, run, resume,
 ---
 # Autoresearch
 
+## Quick start
+
+- **Can we test X?** Propose one experiment: hypothesis, baseline, success criterion, what will run, and the budget. Do not execute it.
+- **Run that experiment.** Explicitly authorizes the just-proposed experiment under the displayed bounds and unchanged contract. Record the approval and resolve the campaign ID and version from the configuration. Stop after the approved scope unless a longer campaign was explicitly authorized.
+- **Continue where we left off.** Reconcile the ledger and continue only previously authorized work. Propose, rather than silently start, any new experiment outside its scope.
+- **Review this result.** Inspect the evidence without running experiments or editing implementation.
+
+Ask only for blockers to the next step. For a manual specialist handoff, say which role to select and give one copy-paste brief.
+
 ## Campaign configuration: edit here
 
-This block is the single source for operator settings, not Copilot frontmatter. `null` means unset, never unlimited; `[]` means no entries unless noted. Fill execution-critical fields before `run` or `resume`. Paths in this block are relative to the repository root unless explicitly absolute; linked skill references are relative to this file. Keep credentials and holdout locations out of the config. Prefer immutable IDs and checked-in runner entry points over ad hoc shell commands.
+This block is the single source for operator settings, not Copilot frontmatter. `null` means unset for required settings. For optional compute, token, and credit caps, `null` means no campaign cap of that kind is requested, not that usage is measured, free, or unlimited. `[]` means no entries unless noted. Fill execution-critical fields before `run` or `resume`. Paths in this block are relative to the repository root unless explicitly absolute; linked skill references are relative to this file. Keep credentials and holdout locations out of the config. Prefer immutable IDs and checked-in runner entry points over ad hoc shell commands.
 
 ```yaml
 autoresearch:
@@ -21,7 +30,7 @@ autoresearch:
     branch_prefix: feature/
     allow_local_branches: true
     allow_local_commits: true
-    max_parallel_trials: 1
+    max_parallel_trials: 1  # increase only if the runner can reserve capacity atomically
     editable_paths: []
     protected_paths: []
   inputs:
@@ -30,8 +39,10 @@ autoresearch:
     evaluator_id: null
     environment_id: null
     external_literature: false
-    approved_network_destinations: []
+    approved_network_destinations: []  # empty means deny egress in the experiment runtime
+    dev_split_manifest: null  # approved train/validation inputs only; no holdout paths
   runner:
+    entrypoint: null  # checked-in launcher; required for run/resume
     smoke: null
     baseline: null
     screen: null
@@ -50,19 +61,20 @@ autoresearch:
     holdout_access: denied
   limits:
     max_attempts: null  # baseline, failed and retried trials count
-    max_wall_minutes: null  # elapsed time since first run; resume does not reset
+    max_wall_minutes: null  # fixed deadline from first launch; includes time between sessions
     per_trial_timeout_minutes: null
     max_compute_hours: null  # optional; require runner-side enforcement if set
     max_campaign_tokens: null  # optional; require attributable hard metering if set
-    max_campaign_credits: null  # optional; require attributable hard metering if set
+    max_campaign_credits: null  # optional; set only when metered per campaign and hard-enforced
     max_consecutive_non_promotions: 5
     max_rework_cycles_per_trial: 2
   dispatch:
     mode: manual  # manual or orchestrated
     fallback: block  # block, or explicit-user-approved substitution
     require_independent_reviews: true
-    # Requested names below are preferences, not verified runtime IDs.
-    # Set model_id from the available runtime catalog; leave null for manual selection.
+    # These are preferences, not verified runtime IDs or capability claims.
+    # Keep your verified values if already configured. In manual mode, null IDs are valid.
+    # In orchestrated mode, validate the ID, effort and context tier for each role used.
     roles:
       researcher: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: max, context: max}
       planner: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: medium, context: max}
@@ -98,19 +110,27 @@ autoresearch:
 | Mode | Allowed work |
 |---|---|
 | `plan` | Read materials and propose a ranked queue, readiness checklist and baseline smoke test. Do not run experiment commands or modify project code. |
-| `run` | Execute only after explicit user authorization of this campaign ID, contract version and bounds. Record the approved snapshot before starting. |
+| `run` | Execute only after explicit approval of the resolved campaign, contract, scope and bounds. Record the approved snapshot before starting. |
 | `resume` | Check authorization and the frozen contract, then reconcile ledger entries, jobs, artifacts and remaining budget before dispatch. Stop for reauthorization if the contract or scope changed; do not reset counters. |
 | `review` | Inspect an existing diff, report or run evidence without editing implementation or running experiments. Mark evidence that cannot be validated. |
 
 Use the explicit requested mode. Otherwise default to `plan`. If execution or dispatch is unavailable, return the next handoff or experiment queue marked unrun. Do not simulate a specialist or claim execution. Writing a requested report is not permission to change implementation.
 
+## Preflight: separate settings from enforcement
+
+- **Dispatch.** In `manual` mode, a null `model_id` or unavailable preferred effort/context tier is not a campaign blocker. Tell the user which role to select, record actual settings if observable (otherwise `unknown`), and pause at required independent handoffs. In `orchestrated` mode, validate the model ID, reasoning and context tier for each role before dispatch. If unsupported, follow `fallback`; never silently substitute or claim the requested settings were applied.
+- **Budget.** Require positive, finite attempt, campaign elapsed-time and per-trial timeout limits. Check optional compute, token and credit caps only when set. A token/credit cap needs attributable metering and an enforceable cutoff; a soft ceiling or a post-run usage report does not count. An unset cap does not block execution, but trial bounds do not cap Copilot spend. Do not unset or weaken an approved cap without user approval of the revised contract.
+- **Data and isolation.** The experiment entry point must load development splits only. Verify this with a loader test or audit that does not open the holdout. The agent and its experiment processes must not be able to read the holdout through their filesystem, mounted data, credentials or tools. Verify runtime write restrictions and network policy against the configured paths and destinations, including any tracker access; resolve conflicts before launch. A worktree, path allowlist, development-only loader, or pre/post file hash is not an access boundary. If the current session can read holdout data or the required restrictions cannot be enforced, stay in `plan`. Keep platform-specific import or threading workarounds in the project entry point, not the skill.
+- **Runner and resume.** Use the checked-in runner for all experiment execution, including the baseline, smoke and confirmation. Verify that it persists the approved snapshot, attempt reservations, fixed campaign deadline, job IDs and cancellation outcomes independently of chat. Before launch or resume, reconcile outstanding jobs and remaining limits; block if earlier jobs cannot be accounted for. Enforce each job timeout as the smaller of the per-trial timeout and remaining campaign time. The runner or job supervisor must stop the job and its descendants at timeout or deadline even if chat disconnects. A shell wait/return setting is not a timeout. Test cancellation on a dummy job before the first real run.
+- **Readiness.** Verify the pinned start and baseline revisions, clean worktree, approved environment/evaluator/split IDs, command/check availability, writable artifact paths, tracker and approval. Report only unresolved blockers and their next fix. If a required guarantee cannot be verified or enforced, mark the queue unrun rather than bypassing it.
+
 ## Run the loop
 
-1. **Preflight.** Check actual runtime capabilities and permissions; clean/isolated worktree; pinned start and baseline revisions; approved data, split, evaluator and environment; writable output paths; runner commands, checks and hard limits; tracker availability; explicit authorization. Require positive finite trial/elapsed/time-out caps and an enforceable runner boundary. If any configured hard cap cannot be enforced, stop or remain in `plan`. Do not launch trial work until it can fit the remaining limits.
+1. **Apply preflight.** Lock the approved campaign contract and bounds; do not launch work unless it fits them.
 2. **Establish the baseline.** Smoke test and run the pinned baseline, or reuse only a reproducible record with matching data, split, evaluator, environment, seeds, and fidelity. Stop on baseline failure. Capture hashes or immutable identifiers for the protected inputs.
 3. **Choose and design.** Route unanswered questions to the researcher; use the planner to specify an interpretable test. Register the hypothesis, expected result, falsifier and decision criteria before seeing candidate results. Route new modeling/evaluation logic or changed assumptions to logic review before implementation. Skip redundant research when a hypothesis already exists; skip only the stages that are genuinely complete and evidenced.
 4. **Implement and review.** Open a trial branch/worktree from the approved parent. Send any task affecting numerical results, data, evaluation, features, modeling or runtime behavior to `engineer_logic`; route pure boilerplate to `engineer_scaffold`. Run repository checks and a permitted smoke test. Require independent code review before a scored run. If separate review is unavailable and required, stop at the review handoff.
 5. **Execute and confirm.** Use screening to reject or prioritize, never to promote. Compare candidates with the baseline at matching fidelity and comparison units. Confirm eligible candidates with the frozen full protocol and a clean rerun as prescribed. Require logic review of the final interpretation and code review of the exact candidate revision. Re-review affected evidence after fixes. Never use the holdout for selection.
 6. **Record and decide.** Persist every planned and attempted trial, including failures and blocked runs. Agree eligibility only if required reviews, comparable results, improvement threshold, guardrails and confirmation all pass. `keep` means eligible to carry forward locally, not permission to merge. Select the next experiment only if it can change a decision and fit the remaining budget.
 
-After every state change, check [constraints.md](constraints.md) and write a checkpoint. Return the decision, confirmed and unconfirmed results, negative findings, remaining budget, and paths to evidence. Keep campaign conclusions separate from untested explanations.
+After every state change, check [constraints.md](constraints.md) and write a checkpoint. Use the runner ledger for actual job status and budget; never reset counters on resume. Return the decision, confirmed and unconfirmed results, negative findings, remaining experiment budget, and paths to evidence. Report credit/token usage as unknown when it is not attributable. Keep campaign conclusions separate from untested explanations.
