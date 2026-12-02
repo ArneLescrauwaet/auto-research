@@ -54,7 +54,7 @@ autoresearch:
     per_trial_timeout_minutes: null
     max_compute_hours: null  # optional; require runner-side enforcement if set
     max_campaign_tokens: null  # optional; require attributable hard metering if set
-    max_campaign_credits: null  # optional; require attributable hard metering if set
+    max_campaign_credits: 6000  # optional; require attributable hard metering if set
     max_consecutive_non_promotions: 5
     max_rework_cycles_per_trial: 2
   dispatch:
