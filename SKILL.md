@@ -76,12 +76,12 @@ autoresearch:
     # Keep your verified values if already configured. In manual mode, null IDs are valid.
     # In orchestrated mode, validate the ID, effort and context tier for each role used.
     roles:
-      researcher: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: max, context: max}
-      planner: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: medium, context: max}
-      engineer_logic: {requested_model: "Gemini 4 Neon", model_id: null, reasoning: medium, context: 200000}
+      researcher: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: max, context: long}
+      planner: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: medium, context: long}
+      engineer_logic: {requested_model: "Gemini 4 Neon", model_id: null, reasoning: medium, context: short}
       engineer_scaffold: {requested_model: "Gemini 4 Hydrogen", model_id: null, reasoning: low, context: default}
-      logic_reviewer: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: max, context: max}
-      code_reviewer: {requested_model: "Gemini 4 Neon", model_id: null, reasoning: max, context: 200000}
+      logic_reviewer: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: high, context: max}
+      code_reviewer: {requested_model: "Gemini 4 Neon", model_id: null, reasoning: xhigh, context: short}
   outputs:
     reports_dir: research/reports
     ledger_path: research/state/runs.jsonl
