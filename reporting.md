@@ -25,8 +25,8 @@ Distill 0 or more skills after a trial only when contrastive analysis against th
 
 Enforce three curation invariants:
 1. **Prune via usage-based deletion:** on each trial where the live catalog is offered to the picker, reset `unselected_streak = 0` for `selected_skill_ids` and increment `unselected_streak` by 1 for all other offered live skills. Append a `retired` event removing a skill from the live picker catalog once `unselected_streak >= memory.skill_stale_trials`.
-2. **Do not auto-merge skills (`auto_merge_skills: false`):** semantic consolidation strips task-critical precision contracts, boundary masks and exact syntax/error signatures. Keep distinct lessons separate and let deletion prune superseded ones naturally.
-3. **Do not promote skills to standing rules (`promote_skills_to_rules: false`):** empirical heuristics outlast their applicability when the solution pivots architectures or regimes. Keep lessons gated by `applicability_trigger` in L1 rather than injecting them into every prompt.
+2. **Do not auto-merge skills:** semantic consolidation strips task-critical precision contracts, boundary masks and exact syntax/error signatures. Keep distinct lessons separate and let deletion prune superseded ones naturally.
+3. **Do not promote skills to standing rules:** empirical heuristics outlast their applicability when the solution pivots architectures or regimes. Keep lessons gated by `applicability_trigger` in L1 rather than injecting them into every prompt.
 
 ## Markdown report per attempted experiment
 

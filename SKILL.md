@@ -22,15 +22,11 @@ autoresearch:
   campaign:
     id: null
     contract_version: 1
-    default_mode: plan
   workspace:
-    repo_root: .
     start_ref: null
     baseline_revision: null
     branch_prefix: feature/
-    allow_local_branches: true
     allow_local_commits: true
-    max_parallel_trials: 1  # increase only if the runner can reserve capacity atomically
     editable_paths: []
     protected_paths: []
   inputs:
@@ -40,7 +36,6 @@ autoresearch:
     environment_id: null
     external_literature: false
     approved_network_destinations: []  # empty means deny egress in the experiment runtime
-    dev_split_manifest: null  # approved train/validation inputs only; no holdout paths
   runner:
     entrypoint: null  # checked-in launcher; required for run/resume
     smoke: null
@@ -48,17 +43,14 @@ autoresearch:
     screen: null
     confirm: null
     checks: []  # e.g. project-specific Ruff, mypy and test commands
-    metric_output: null  # runner output path or approved address per trial
   evaluation:
     primary_metric: null
     direction: null  # minimize or maximize
     min_meaningful_improvement: null  # absolute metric units
     comparison_units: []  # folds, periods, tasks, datasets, or other paired units
     seeds: []  # empty only when determinism is established and recorded
-    aggregation_rule: null
     guardrails: []  # metric, threshold and direction for each; empty means none
     confirmation_rule: null  # full protocol and required repeatability checks
-    holdout_access: denied
   limits:
     max_attempts: null  # baseline, failed and retried trials count
     max_wall_minutes: null  # fixed deadline from first launch; includes time between sessions
@@ -83,13 +75,9 @@ autoresearch:
       logic_reviewer: {requested_model: "Gemini 4 Carbon", model_id: null, reasoning: high, context: max}
       code_reviewer: {requested_model: "Gemini 4 Neon", model_id: null, reasoning: xhigh, context: short}
   memory:
-    history_policy: folding  # folding (per-trial digest + selective unfold); avoid rolling compaction
     max_unfolded_trials: 3  # max prior trials expanded in full per handoff within context capacity
-    skill_library_scope: campaign  # initialize empty per campaign unless an approved seed catalog is set
     skill_stale_trials: 5  # retire live L1 skill after N consecutive eligible picker rounds unselected
     max_selected_skills: 6  # max active L1 skills injected per trial
-    auto_merge_skills: false  # keep false; semantic merging strips precision, syntax and regime conditions
-    promote_skills_to_rules: false  # keep false; empirical lessons outlast architecture/model pivots
   outputs:
     reports_dir: research/reports
     ledger_path: research/state/runs.jsonl
@@ -101,10 +89,6 @@ autoresearch:
     tracking: mlflow  # mlflow or local
     mlflow_target: null  # approved tracking URI or local path; no credentials
     log_model_artifacts: true
-  approvals:
-    dependency_install: false
-    push_merge_publish: false
-    resource_provisioning: false
 ```
 
 ## Load references as needed
@@ -136,11 +120,11 @@ Use the explicit requested mode. Otherwise default to `plan`. If execution or di
 
 ## Run the loop
 
-1. **Apply preflight.** Lock the approved campaign contract and bounds; initialize an empty live L1 skill catalog for a new `campaign`-scoped run unless an approved seed catalog is configured. Do not launch work unless it fits the bounds.
+1. **Apply preflight.** Lock the approved campaign contract and bounds; initialize an empty live L1 skill catalog for a new campaign run unless an approved seed catalog is configured. Do not launch work unless it fits the bounds.
 2. **Establish the baseline.** Smoke test and run the pinned baseline, or reuse only a reproducible record with matching data, split, evaluator, environment, seeds, and fidelity. Stop on baseline failure. Capture hashes or immutable identifiers for the protected inputs, and write the baseline `a_0` L0 digest entry.
 3. **Choose, retrieve and design.** Inspect the full L0 digest catalog (weighting the last 3 trials and overall trajectory) to choose the trial's **action operator**: `propose_new` (distinct model family, representation or direction; favor early in discrete spaces or on refinement plateaus), `refine_current` (incremental optimization on the incumbent; favor in continuous compounding spaces), or `debug_current` (repair a failed/invalid attempt). Select up to `memory.max_unfolded_trials` prior trials to unfold in full only when exact source/diff or raw error output is needed, not to re-read digest conclusions. Select up to `memory.max_selected_skills` live L1 skills matching current symptoms and the chosen operator; exclude skills whose advice the latest trials followed without improvement, and actively check for **offensive** (score-raising / plateau-pivot) skills alongside **defensive** guardrails to counter conservative under-retrieval. Route unanswered questions to `researcher` and use `planner` to specify an interpretable test, registering hypothesis, comparator, falsifier and decision criteria before seeing candidate results. Route new modeling/evaluation logic or changed assumptions to `logic_reviewer` before implementation. Skip only stages that are genuinely complete and evidenced.
-4. **Implement and review.** Open a trial branch/worktree from the approved parent (`baseline` for `propose_new`; incumbent/target candidate for `refine_current` or `debug_current`). Send any task affecting numerical results, data, evaluation, features, modeling or runtime behavior to `engineer_logic` with standing invariants (`R`), the L0 digest catalog, unfolded comparator/error records and selected L1 skills (`K_t`); route pure boilerplate to `engineer_scaffold`. Keep standing rules frozen to campaign invariants (`promote_skills_to_rules: false`). Run repository checks, static/runtime integrity checks and a permitted smoke test. Require independent `code_reviewer` approval before a scored run. If separate review is unavailable and required, stop at the review handoff.
+4. **Implement and review.** Open a trial branch/worktree from the approved parent (`baseline` for `propose_new`; incumbent/target candidate for `refine_current` or `debug_current`). Send any task affecting numerical results, data, evaluation, features, modeling or runtime behavior to `engineer_logic` with standing invariants (`R`), the L0 digest catalog, unfolded comparator/error records and selected L1 skills (`K_t`); route pure boilerplate to `engineer_scaffold`. Keep standing rules frozen to campaign invariants. Run repository checks, static/runtime integrity checks and a permitted smoke test. Require independent `code_reviewer` approval before a scored run. If separate review is unavailable and required, stop at the review handoff.
 5. **Execute and confirm.** Reject candidates that fail evaluator integrity or anti-reward-hacking gates as `invalid` (counting the attempt, never promoting). Use screening to reject or prioritize, never to promote. Compare candidates with the paired parent (for attribution) and campaign baseline (for overall progress) at matching fidelity and comparison units. Confirm eligible candidates with the frozen full protocol and a clean rerun as prescribed. Require `logic_reviewer` sign-off on final interpretation and `code_reviewer` sign-off on the exact candidate revision. Re-review affected evidence after fixes. Never use the holdout for selection.
-6. **Record, curate memory and decide.** Persist every planned and attempted trial in `ledger_path`, including invalid, failed and blocked runs, and append its 2–4 sentence diagnostic digest to `digests_path` so every historical attempt stays individually addressable. Perform contrastive L1 skill distillation (`researcher` or orchestrator at trial closeout) into `skills_path` when a trial yields reusable signal; do not merge new skills into existing ones (`auto_merge_skills: false`). Update L1 selection counters for eligible picker rounds and retire live skills unselected for `memory.skill_stale_trials` consecutive rounds (`deletion`). Agree eligibility only if required reviews, comparable results, improvement threshold, guardrails and confirmation all pass. `keep` means eligible to carry forward locally, not permission to merge. Select the next experiment only if it can change a decision and fit the remaining budget.
+6. **Record, curate memory and decide.** Persist every planned and attempted trial in `ledger_path`, including invalid, failed and blocked runs, and append its 2–4 sentence diagnostic digest to `digests_path` so every historical attempt stays individually addressable. Perform contrastive L1 skill distillation (`researcher` or orchestrator at trial closeout) into `skills_path` when a trial yields reusable signal; do not merge new skills into existing ones. Update L1 selection counters for eligible picker rounds and retire live skills unselected for `memory.skill_stale_trials` consecutive rounds (`deletion`). Agree eligibility only if required reviews, comparable results, improvement threshold, guardrails and confirmation all pass. `keep` means eligible to carry forward locally, not permission to merge. Select the next experiment only if it can change a decision and fit the remaining budget.
 
 After every state change, check [constraints.md](constraints.md) and write a checkpoint. Use the runner ledger for actual job status and budget; never reset counters on resume. Return the decision, confirmed and unconfirmed results, negative findings, remaining experiment budget, and paths to evidence. Report credit/token usage as unknown when it is not attributable. Keep campaign conclusions separate from untested explanations.
