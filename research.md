@@ -21,6 +21,11 @@ Keep project facts, questions and evidence here. Define runtime knobs, metric ru
 |---|---|---|
 | [DOI, URL, internal source, or run ID] | [Verified finding] | [What does or does not carry over] |
 
+## Discover and verify literature
+Do a short but concise literature search on the topic to get an idea of what has been tried, how it worked, what the problems are and what is left to explore.
+
+Make one broad discovery query spanning distinct mechanisms. Use a second only for a material evidence gap and within tool limits. Deduplicate paper IDs and shortlist up to five candidates.
+
 ## Candidate hypotheses
 
 - **H-01 / RQ-01:** Compared with [comparator], [change] should affect [outcome] because [mechanism]. We would reconsider it if [falsifier]. Evidence: [references or explicitly labeled assumption].
